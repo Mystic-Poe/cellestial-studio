@@ -64,3 +64,15 @@ The owner said "yes fix 1-3, and turn on always use https".
 
 ## Exact next step
 Owner: survey secrets, the two TEST submissions, one look at /admin signed in. Then the report to @gro (with his yes).
+
+## DNS recommendations (30 Nov, ~09:45 MT; the owner asked, from the Cloudflare DNS page)
+Made through the Cloudflare API. Nothing in the repo changed.
+- www: proxied `AAAA www 100::` plus a Single Redirect rule "www to apex" (301 to https://cellestialstudio.com + path, query kept).
+  Checked: www/, www/contact?x=1, http://www → 301 to apex; www/dashboard/ → apex, where Access still asks for login.
+- Email Routing ON: Cloudflare added 3 MX (route1-3.mx.cloudflare.net), SPF `v=spf1 include:_spf.mx.cloudflare.net ~all`
+  and its own DKIM (cf2024-1). Rule: contact@cellestialstudio.com → cellestial.studio@gmail.com (already verified).
+  No catch-all. Resend is unaffected: it signs with resend._domainkey and bounces through send.* (CNAME to forge.rmta.net).
+- DMARC: `_dmarc` TXT `v=DMARC1; p=quarantine; adkim=r; aspf=r; pct=100`. quarantine, not reject, so a broken
+  Resend signature would put notices in spam rather than drop them; move to p=reject once a real notice shows dmarc=pass.
+- Unchanged and rechecked: apex 200, http→https 301, HSTS + CSP headers, /dashboard Access 302, /admin 200, /api/contact 405.
+- Undo: delete the www record + redirect rule; Email → Email Routing → Disable; delete the _dmarc record.
