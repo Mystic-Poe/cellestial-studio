@@ -723,3 +723,40 @@ test('placing the waiting ask says which star it took, before the star is lit', 
 		{ type: 'claimed', slot: S3 },
 	]);
 });
+
+// ── a client's star (5 Dec): the site built for it, once that is live ──
+
+test('a shared star carries the address of its site, and tells nobody twice', () => {
+	const store = createClaimsStore([]);
+	const seen: ClaimsEvent[] = [];
+	store.subscribe((e) => seen.push(e));
+	store.share({ stars: [{ slot: S1, ask: 'A bakery site.' }] });
+	assert.equal(store.all().get(S1)?.url, undefined);
+	// The site goes live: the same star, now with its address. It was lit already.
+	store.share({ stars: [{ slot: S1, ask: 'A bakery site.', url: 'https://bakery.example.com/' }] });
+	assert.deepEqual(store.all().get(S1), {
+		slot: S1,
+		ask: 'A bakery site.',
+		url: 'https://bakery.example.com/',
+	});
+	assert.deepEqual(seen, [{ type: 'claimed', slot: S1 }]);
+});
+
+test('only an https address is ever taken for a site', () => {
+	for (const url of [
+		'javascript:alert(1)',
+		'http://bakery.example.com/',
+		'data:text/html,<p>x',
+		'//bakery.example.com',
+		'https://localhost/',
+		'bakery.example.com',
+		`https://bakery.example.com/${'x'.repeat(500)}`,
+		7,
+		null,
+		{ href: 'https://bakery.example.com/' },
+	]) {
+		const store = createClaimsStore([]);
+		store.share([{ slot: S1, ask: 'A bakery site.', url }]);
+		assert.deepEqual(store.all().get(S1), { slot: S1, ask: 'A bakery site.' }, String(url));
+	}
+});

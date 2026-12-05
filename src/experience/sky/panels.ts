@@ -3,7 +3,9 @@
 //   the empty-star panel (B10)   beside an empty star the visitor picked: what
 //                                Cellestial can build, and the way to claim it
 //   the lit-star panel           beside a lit star the camera has flown in on:
-//                                exactly what was asked there, and nothing else
+//                                exactly what was asked there and, where the
+//                                site built for it is live, that site: a small
+//                                view of it and the way to it
 //
 // Both are in the markup (Sky.astro), hidden; the offers' words are written
 // there from the locked copy. This file only shows, places and closes them.
@@ -15,6 +17,38 @@ import type { SkyHooks } from './hooks.ts';
 import { placePanel, type Rect } from './panel-place.ts';
 
 type Kind = 'empty' | 'lit';
+
+/** The site is drawn as a desktop this wide, then scaled down to the panel. */
+const SITE_W = 1280;
+const SITE_H = 800;
+
+/** An https address, or null. The shared sky has checked it already; this is the last gate. */
+function siteOf(url: string | undefined): URL | null {
+	if (!url) return null;
+	try {
+		const u = new URL(url);
+		return u.protocol === 'https:' ? u : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The site itself, small: looked at, never used (the link is the way in). It
+ * may run its own scripts and nothing else: no forms, no pop-ups, no leaving
+ * the frame. It cannot be focused or pressed.
+ */
+function siteFrame(site: URL): HTMLIFrameElement {
+	const frame = document.createElement('iframe');
+	frame.title = `${site.host}, as it looks now`;
+	frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+	frame.referrerPolicy = 'no-referrer';
+	frame.tabIndex = -1;
+	frame.width = String(SITE_W);
+	frame.height = String(SITE_H);
+	frame.src = site.href;
+	return frame;
+}
 
 export interface Panels {
 	/** The panel that is open and the star it belongs to, or null. */
@@ -31,6 +65,9 @@ export function createPanels(hooks: SkyHooks, ctx: SceneContext): Panels {
 		lit: ui.querySelector<HTMLElement>('[data-sky-panel="lit"]'),
 	};
 	const askEl = els.lit?.querySelector<HTMLElement>('[data-sky-ask]') ?? null;
+	const siteEl = els.lit?.querySelector<HTMLElement>('[data-sky-site]') ?? null;
+	const frameEl = siteEl?.querySelector<HTMLElement>('[data-sky-frame]') ?? null;
+	const linkEl = siteEl?.querySelector<HTMLAnchorElement>('[data-sky-link]') ?? null;
 
 	let claims: ClaimsStore | null = null;
 	hooks.claims.then(
@@ -104,6 +141,9 @@ export function createPanels(hooks: SkyHooks, ctx: SceneContext): Panels {
 		s.el.hidden = true;
 		if (s.kind === 'lit') {
 			if (askEl) askEl.textContent = '';
+			// The site stops loading and running the moment its panel is gone.
+			frameEl?.replaceChildren();
+			if (siteEl) siteEl.hidden = true;
 			if (opts.letGo !== false && hooks.focused() === s.slot) hooks.releaseFocus();
 		}
 		if (hadFocus) (starButton(s.slot) ?? ui).focus({ preventScroll: true });
@@ -130,11 +170,27 @@ export function createPanels(hooks: SkyHooks, ctx: SceneContext): Panels {
 	});
 
 	hooks.on('open-lit', ({ slot, circle }) => {
-		const ask = claims?.all().get(slot)?.ask;
-		if (!askEl || !ask) return;
+		const claim = claims?.all().get(slot);
+		const ask = claim?.ask ?? '';
+		const site = siteEl && frameEl && linkEl ? siteOf(claim?.url) : null;
+		if (!askEl || (!ask && !site)) return;
 		// Plain text, exactly as it was asked: never markup.
 		askEl.textContent = ask;
+		askEl.hidden = !ask;
+		if (site && siteEl && frameEl && linkEl) {
+			linkEl.href = site.href;
+			linkEl.textContent = `Visit ${site.host}`;
+			siteEl.hidden = false;
+		}
+		els.lit?.toggleAttribute('data-site', site !== null);
+		// Named by its words; with none, by the way to its site.
+		els.lit?.setAttribute('aria-labelledby', ask ? 'sky-ask' : 'sky-site-link');
 		show('lit', slot, circle);
+		if (site && frameEl) {
+			// Only now, with the panel showing: the site is fetched when it is looked at.
+			frameEl.replaceChildren(siteFrame(site));
+			frameEl.style.setProperty('--sky-site-scale', String(frameEl.clientWidth / SITE_W));
+		}
 		askEl.scrollTop = 0;
 		// A long ask scrolls inside the panel; the keyboard can then reach it.
 		if (askEl.scrollHeight > askEl.clientHeight + 1) askEl.tabIndex = 0;

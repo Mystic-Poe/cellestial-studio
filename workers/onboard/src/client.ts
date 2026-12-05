@@ -13,6 +13,7 @@ import { type Ctx, json, type Limiter, readJson } from './http.ts';
 import { type MailEnv, type MailKind, sendMail } from './notify.ts';
 import { forgetPhotos, readPhoto } from './photo-cache.ts';
 import { admitUpload, refuseUpload } from './quota.ts';
+import { type StarEnv, syncStar } from './star.ts';
 import {
 	addPhoto,
 	addReview,
@@ -30,7 +31,7 @@ import {
 	updateClient,
 } from './store.ts';
 
-export interface ClientEnv extends MailEnv {
+export interface ClientEnv extends MailEnv, StarEnv {
 	DB?: D1;
 	PHOTOS?: R2Like;
 	RATE?: Limiter;
@@ -127,6 +128,8 @@ export async function clientRoute(
 			...(first ? { intake_by: 'client' as const, intake_at: Date.now() } : {}),
 		});
 		if (!saved) return gone();
+		// Their star's words may come from this answer (star.ts); it never gets a star here.
+		await syncStar(env.STARS, db, saved);
 		if (first) await mail(request, env, saved, 'intake');
 		return json(200, await clientView(db, saved));
 	}

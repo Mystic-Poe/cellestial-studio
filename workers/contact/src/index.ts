@@ -33,11 +33,17 @@ export interface Env {
 	STARS?: StarsKV;
 }
 
-/** One lit star in the store. `ask` is what the visitor wrote; it is public only once approved. */
+/**
+ * One lit star in the store. `ask` is what the visitor wrote; it is public only once approved.
+ * A client's star (5 Dec) is written by the onboarding Worker, which is bound to this same
+ * store: it names its `client`, and carries the `url` of their site once that is live.
+ */
 interface Lit {
 	ask: string;
 	at: string;
 	approved: boolean;
+	client?: string;
+	url?: string;
 }
 
 /** A sent request that has no star yet: kept until its sender chooses one. */
@@ -63,7 +69,13 @@ async function readStar(kv: StarsKV, slot: string): Promise<Lit | null> {
 	try {
 		const v = JSON.parse((await kv.get(STAR_PREFIX + slot)) ?? 'null') as Partial<Lit> | null;
 		if (!v || typeof v.ask !== 'string' || typeof v.at !== 'string') return null;
-		return { ask: v.ask, at: v.at, approved: v.approved === true };
+		return {
+			ask: v.ask,
+			at: v.at,
+			approved: v.approved === true,
+			...(typeof v.client === 'string' ? { client: v.client } : {}),
+			...(typeof v.url === 'string' && v.url.startsWith('https://') ? { url: v.url } : {}),
+		};
 	} catch {
 		return null;
 	}
@@ -124,9 +136,12 @@ const page = (status: number, body: string) =>
 
 const safe = (text: string) => text.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** GET /api/contact/stars.json: every lit star, and what was asked where the owner approved it. */
+/**
+ * GET /api/contact/stars.json: every lit star, what was asked where the owner approved it,
+ * and the address of the site built for it where there is one.
+ */
 async function listStars(env: Env): Promise<Response> {
-	const stars: { slot: string; ask: string | null }[] = [];
+	const stars: { slot: string; ask: string | null; url?: string }[] = [];
 	if (env.STARS) {
 		const kv = env.STARS;
 		const { keys } = await kv.list({ prefix: STAR_PREFIX });
@@ -135,7 +150,12 @@ async function listStars(env: Env): Promise<Response> {
 			.filter((slot) => SLOT.test(slot));
 		const all = await Promise.all(slots.map((slot) => readStar(kv, slot)));
 		for (const [i, lit] of all.entries()) {
-			if (lit) stars.push({ slot: slots[i] as string, ask: lit.approved ? lit.ask : null });
+			if (!lit) continue;
+			stars.push({
+				slot: slots[i] as string,
+				ask: lit.approved ? lit.ask : null,
+				...(lit.url ? { url: lit.url } : {}),
+			});
 		}
 	}
 	return json(200, { stars }, 'public, max-age=30');

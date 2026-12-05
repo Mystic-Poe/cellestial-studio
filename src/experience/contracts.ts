@@ -37,10 +37,14 @@ export interface ScreenEllipse {
 
 // ───────────────────────────────────────────────────────────── claims ──
 
-/** A lit star. `ask` is exactly what was asked: no name, no added fields. */
+/**
+ * A lit star. `ask` is exactly what was asked: no name, no added fields.
+ * `url` is the site that was built for it, once that is live (a client's star).
+ */
 export interface Claim {
 	slot: SlotId;
 	ask: string;
+	url?: string;
 }
 
 export type ClaimsEvent =

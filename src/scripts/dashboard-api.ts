@@ -57,6 +57,10 @@ export interface AdminClient {
 	checklist: Checklist;
 	notes: string;
 	status: Status;
+	/** Their star on the homepage sky (slot-N), or null. */
+	star_slot: string | null;
+	/** What you typed for it; '' leaves it to their "What you do" answer. */
+	star_ask: string;
 	created_at: number;
 	updated_at: number;
 	last_seen_at: number | null;
@@ -79,6 +83,7 @@ export type Patch = Partial<{
 	checklist: Partial<Checklist>;
 	notes: string;
 	status: Status;
+	star_ask: string;
 }>;
 
 export class ApiError extends Error {
@@ -154,7 +159,8 @@ export const zipUrl = (clientId: string) => `${BASE}/${enc(clientId)}/photos.zip
 export const api = {
 	list: (archived: boolean) =>
 		call<{ clients: AdminClient[]; usage?: Usage }>(archived ? '?status=archived' : ''),
-	create: (f: { name: string; email: string; mode: Mode }) => call<AdminClient>('', 'POST', f),
+	create: (f: { name: string; email: string; mode: Mode; star_ask: string }) =>
+		call<AdminClient>('', 'POST', f),
 	get: (id: string) => call<AdminClient>(`/${enc(id)}`),
 	patch: (id: string, p: Patch) => call<AdminClient>(`/${enc(id)}`, 'PATCH', p),
 	rotate: (id: string) => call<AdminClient>(`/${enc(id)}/rotate`, 'POST'),

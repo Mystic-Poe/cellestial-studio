@@ -8,6 +8,7 @@
 // storage; it all comes from the Worker each time.
 
 import qrcode from 'qrcode-generator';
+import { CONSTELLATIONS, slotToStar } from '../content/constellations.ts';
 import { STAGE_TEXT, STAGES, type Stage } from '../onboard/intake.ts';
 import {
 	type AdminClient,
@@ -23,6 +24,19 @@ import {
 import { intakeForm } from './intake-form.ts';
 import { preparePhoto } from './photo-prep.ts';
 import { confirmButton, debounce, el, type Kid, shortDate } from './ui.ts';
+
+/** Where a client's star is and what it shows, in a line. */
+function starLine(c: AdminClient): string {
+	if (c.mode === 'test') return 'Test clients have no star.';
+	const at = c.star_slot ? slotToStar(c.star_slot) : null;
+	if (!c.star_slot || !at) return 'No star on the homepage.';
+	const where = `Star ${c.star_slot.slice(5)} in ${CONSTELLATIONS[at.constellation]?.name ?? 'the sky'}, lit for everyone.`;
+	const site =
+		c.stage === 'live' && c.live_url
+			? ' It shows their live site.'
+			: ' It will show their site once the stage is Live and the live address is filled in.';
+	return where + site;
+}
 
 const REFRESH_MS = 15_000;
 
@@ -179,6 +193,18 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 			field('email', 'Their email', 'email', '254'),
 			el(
 				'label',
+				{ class: 'ob-field', 'data-field': 'star_ask' },
+				'What they asked for',
+				el(
+					'span',
+					{ class: 'ob-hint' },
+					'Goes on their star on the homepage, for everyone to read. Leave it empty and their own “What you do” answer is used once it’s in.',
+				),
+				el('textarea', { name: 'star_ask', maxlength: '1000', rows: '3' }),
+				el('span', { class: 'ob-field-error', 'aria-live': 'polite' }),
+			),
+			el(
+				'label',
 				{ class: 'ob-choice' },
 				el('input', { type: 'checkbox', name: 'test' }),
 				'Test client (emails say [TEST])',
@@ -196,6 +222,8 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 					name: get('name')?.value.trim() ?? '',
 					email: get('email')?.value.trim() ?? '',
 					mode: get('test')?.checked ? 'test' : 'live',
+					star_ask:
+						form.querySelector<HTMLTextAreaElement>('[name="star_ask"]')?.value.trim() ?? '',
 				});
 				location.hash = `#c/${c.id}`;
 			} catch (err) {
@@ -214,7 +242,7 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 			el(
 				'p',
 				{ class: 'text-secondary' },
-				'Just a name and email. Everything else — answers, photos, stage — goes on their page next.',
+				'A name and email, and what they asked for. Creating them lights the next empty star on the homepage. Answers, photos and stage go on their page next.',
 			),
 			el('section', { class: 'panel' }, form),
 		);
@@ -253,6 +281,7 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 		const reviewBox = el('div', { class: 'flex flex-col gap-3' });
 		const linkBox = el('div', { class: 'flex flex-col gap-3' });
 		const manageBox = el('div', { class: 'ob-actions' });
+		const starNote = el('p', { class: 'ob-meta' });
 		let uploading = 0;
 
 		const save = async (p: Patch, doing: string): Promise<boolean> => {
@@ -283,6 +312,7 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 			intakeNote.textContent = c.intake_at
 				? `${c.intake_by === 'studio' ? 'Filled in by you' : 'Sent by the client'} ${shortDate(c.intake_at)}. Changes save as you type.`
 				: 'Not sent yet. Fill it in with them here — that counts as sent, and their page moves on.';
+			starNote.textContent = starLine(c);
 			drawStage();
 		};
 
@@ -551,6 +581,39 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 			);
 		};
 
+		// Their star on the homepage sky: its words, saved as they are typed.
+		const drawStar = () => {
+			const words = el('textarea', { name: 'star_ask', maxlength: '1000', rows: '3' });
+			words.value = c.star_ask;
+			const saved = el('p', { class: 'ob-meta', 'aria-live': 'polite' });
+			const later = debounce(async () => {
+				saved.textContent = (await save({ star_ask: words.value }, 'save their star'))
+					? 'Saved.'
+					: 'Not saved.';
+			}, 800);
+			words.addEventListener('input', () => {
+				saved.textContent = '…';
+				later.poke();
+			});
+			return el(
+				'div',
+				{ class: 'flex flex-col gap-3' },
+				starNote,
+				el(
+					'label',
+					{ class: 'ob-field' },
+					'What they asked for',
+					el(
+						'span',
+						{ class: 'ob-hint' },
+						'Everyone can read this on their star. Empty: their own “What you do” answer is used.',
+					),
+					words,
+				),
+				saved,
+			);
+		};
+
 		const drawLink = (message = '') => {
 			const a = el(
 				'a',
@@ -722,6 +785,7 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 			el('div', { class: 'flex flex-wrap items-center gap-3' }, heading, chips),
 			meta,
 			section('Stage', stageBox),
+			section('Their star', drawStar()),
 			section('Their answers', intakeNote, intake.form, intakeStatus),
 			section('Photos', photoBox),
 			section('Review answers', reviewBox),

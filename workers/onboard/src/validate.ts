@@ -48,15 +48,21 @@ export interface FieldPatch {
 	checklist?: Partial<Checklist>;
 	notes?: string;
 	status?: Status;
+	star_ask?: string;
 }
 
-/** Name, email and mode for a new client (mode defaults to live). */
+/** Name, email, mode (live unless said) and the star's words for a new client. */
 export function checkNew(body: Record<string, unknown>): Checked<NewClient> {
 	const r = checkPatch({ mode: 'live', ...body, name: body.name ?? '', email: body.email ?? '' });
 	if (!r.ok) return r;
 	return {
 		ok: true,
-		value: { name: r.value.name, email: r.value.email, mode: r.value.mode } as NewClient,
+		value: {
+			name: r.value.name,
+			email: r.value.email,
+			mode: r.value.mode,
+			star_ask: r.value.star_ask ?? '',
+		} as NewClient,
 	};
 }
 
@@ -112,6 +118,11 @@ export function checkPatch(body: Record<string, unknown>): Checked<FieldPatch> {
 		if (typeof body.notes !== 'string' || body.notes.length > 5000)
 			return fail('notes', 'Notes: up to 5000 characters.');
 		out.notes = body.notes;
+	}
+	if (has('star_ask')) {
+		if (typeof body.star_ask !== 'string' || body.star_ask.trim().length > 1000)
+			return fail('star_ask', 'Their star: up to 1000 characters.');
+		out.star_ask = body.star_ask.trim();
 	}
 	if (has('status')) {
 		if (!STATUSES.includes(body.status as string)) return fail('status', 'Bad status.');

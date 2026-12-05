@@ -9,6 +9,7 @@ import { adminRoute } from './admin.ts';
 import { clientRoute } from './client.ts';
 import type { R2Like } from './files.ts';
 import type { Ctx, Limiter } from './http.ts';
+import type { StarsKV } from './star.ts';
 import type { D1 } from './store.ts';
 
 export interface Env {
@@ -23,6 +24,7 @@ export interface Env {
 	RATE_CLIENT?: Limiter;
 	RATE_READ?: Limiter;
 	STRIPE_SECRET_KEY?: string;
+	STARS?: StarsKV;
 }
 
 const notFound = () =>

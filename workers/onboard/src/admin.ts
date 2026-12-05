@@ -1,7 +1,8 @@
 // Gabriel's routes, behind Cloudflare Access and checked again here.
 //
 // GET    /admin/clients?status=active|archived
-// POST   /admin/clients                          {name, email, mode?}
+// POST   /admin/clients                          {name, email, mode?, star_ask?}
+//                                                 and lights their star (star.ts)
 // GET    /admin/clients/<id>                     with photos and reviews
 // PATCH  /admin/clients/<id>
 // DELETE /admin/clients/<id>                     and every file
@@ -18,6 +19,7 @@ import { photoKey, type R2Like, readUpload, safeName, zipNames, zipStream } from
 import { json, readJson } from './http.ts';
 import type { MailEnv } from './notify.ts';
 import { admitUpload, refuseUpload, usageView } from './quota.ts';
+import { dropStar, type StarEnv, syncStar } from './star.ts';
 import {
 	addPhoto,
 	type ClientRow,
@@ -38,7 +40,7 @@ import {
 import type { StripeEnv } from './stripe.ts';
 import { checkNew, checkPatch } from './validate.ts';
 
-export interface AdminEnv extends AccessEnv, MailEnv, StripeEnv {
+export interface AdminEnv extends AccessEnv, MailEnv, StripeEnv, StarEnv {
 	DB?: D1;
 	PHOTOS?: R2Like;
 }
@@ -119,7 +121,8 @@ export async function adminRoute(
 			if (!body) return bad('body', 'Unreadable body.');
 			const c = checkNew(body);
 			if (!c.ok) return bad(c.field, c.error);
-			return json(201, await detail(db, await createClient(db, c.value)));
+			const made = await createClient(db, c.value);
+			return json(201, await detail(db, await syncStar(env.STARS, db, made, { assign: true })));
 		}
 		return json(405, { error: 'Method not allowed.' });
 	}
@@ -134,6 +137,7 @@ export async function adminRoute(
 			const blocked = await deleteBlocker(env, db, id);
 			if (blocked) return json(409, { error: blocked });
 			await removeFiles(env.PHOTOS, id, await listPhotos(db, id));
+			await dropStar(env.STARS, current);
 			await deleteClient(db, id);
 			return json(200, { ok: true });
 		}
@@ -160,7 +164,12 @@ export async function adminRoute(
 		);
 		if (saved && c.value.stage === 'live' && current.stage !== 'live')
 			await startOnLive(env, db, id);
-		return saved ? json(200, await detail(db, saved)) : missing();
+		if (!saved) return missing();
+		// Their star follows the record: its words, and the site once it is live.
+		const starred = await syncStar(env.STARS, db, saved, {
+			assign: current.mode === 'test' && saved.mode === 'live',
+		});
+		return json(200, await detail(db, starred));
 	}
 
 	const sub = rest[2];

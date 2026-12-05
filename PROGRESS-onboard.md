@@ -68,3 +68,23 @@ confirm the "[TEST]"/live notification emails arrive.
 
 Rollback: the old flow is `main` at `995e132`; the old D1 schema can't come
 back without its migration reverted (only test rows existed).
+
+## Dec 5: a client's star on the sky
+
+Creating a client (not a test one) lights the next empty star on the homepage:
+the first figure in flight order with an empty star, its stars in order. The
+star's words are the new "What they asked for" box (New client, and "Their
+star" on the client page), or their "What you do" answer once the intake is in.
+At stage Live with a live address the star carries the site: the lit-star panel
+shows it small in a sandboxed frame, with a "Visit" link. Deleting a client
+empties the star; archiving keeps it; test clients have none.
+
+How: `workers/onboard/src/star.ts`, bound to the contact Worker's STARS
+namespace; migration 0006 (`star_slot`, `star_ask`); the contact Worker's
+`stars.json` passes `url` through; the homepage's CSP alone allows
+`frame-src https:` (`public/_headers`). Tests: star 17, contact +3, claims +2.
+
+Deploy order: migration 0006, onboard Worker, contact Worker, then main.
+Rollback: revert this commit on main and redeploy both Workers; the two new
+columns can stay. Client stars already lit are `star:slot-N` records with a
+`client` field in STARS.

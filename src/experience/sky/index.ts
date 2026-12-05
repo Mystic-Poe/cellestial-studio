@@ -571,8 +571,10 @@ export const mount: MountSky = (ctx) => {
 		if (moving() && !(focus && focus.phase === 'travel')) flight.halt();
 		if (isLit) {
 			// A star another visitor lit, whose text the owner has not approved, has nothing
-			// to show: it is lit, and a tap on it flies nowhere.
-			const nothingToRead = claims?.all().get(slot)?.ask === '';
+			// to show: it is lit, and a tap on it flies nowhere. A client's star with no
+			// words yet but its site live has that to show.
+			const held = claims?.all().get(slot);
+			const nothingToRead = held?.ask === '' && !held.url;
 			if (!nothingToRead) void scene.focusStar(slot);
 			return;
 		}

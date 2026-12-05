@@ -29,6 +29,8 @@ export interface NewClient {
 	name: string;
 	email: string;
 	mode: Mode;
+	/** What Gabriel typed for their star on the sky; '' (or left out) leaves it to the intake. */
+	star_ask?: string;
 }
 
 export interface ClientRow extends NewClient {
@@ -44,6 +46,9 @@ export interface ClientRow extends NewClient {
 	checklist: Checklist;
 	notes: string;
 	status: Status;
+	star_ask: string;
+	/** Their star on the homepage sky (slot-N), or null: star.ts. */
+	star_slot: string | null;
 	photo_mail_at: number | null;
 	created_at: number;
 	updated_at: number;
@@ -72,6 +77,8 @@ export type ClientPatch = Partial<
 		| 'notes'
 		| 'status'
 		| 'photo_mail_at'
+		| 'star_slot'
+		| 'star_ask'
 	>
 >;
 
@@ -90,6 +97,8 @@ const EDITABLE = [
 	'notes',
 	'status',
 	'photo_mail_at',
+	'star_slot',
+	'star_ask',
 ] as const;
 const JSON_COLS = new Set(['intake', 'checklist']);
 
@@ -145,12 +154,20 @@ export async function createClient(db: D1, f: NewClient, now = Date.now()): Prom
 	const id = newId();
 	await db
 		.prepare(
-			`INSERT INTO clients (id, code, name, email, mode, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO clients (id, code, name, email, mode, star_ask, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
-		.bind(id, newCode(), f.name, f.email, f.mode, now, now)
+		.bind(id, newCode(), f.name, f.email, f.mode, f.star_ask ?? '', now, now)
 		.run();
 	return (await getById(db, id)) as ClientRow;
+}
+
+/** Every star a client holds. */
+export async function takenSlots(db: D1): Promise<string[]> {
+	const { results } = await db
+		.prepare('SELECT star_slot FROM clients WHERE star_slot IS NOT NULL')
+		.all<{ star_slot: string }>();
+	return results.map((r) => r.star_slot);
 }
 
 export async function getById(db: D1, id: string): Promise<ClientRow | null> {

@@ -7,7 +7,9 @@
 //   this device    localStorage: lit by a request this visitor sent
 //   the shared sky the stars other visitors lit, as the contact Worker's store
 //                  lists them: lit for everyone at once, their text shown only
-//                  once the owner has approved it (until then `ask` is empty)
+//                  once the owner has approved it (until then `ask` is empty).
+//                  A client's star is one of these (the onboarding Worker lights
+//                  it), and carries their site's address once it is live
 // Where two name the same star, the registry wins, then this device (a visitor
 // always reads their own ask), then the shared sky.
 //
@@ -83,10 +85,22 @@ export function litStars(state: ClaimsState): Map<SlotId, Claim> {
 	return lit;
 }
 
+/** A site's address out of anything at all: an https one, or null. */
+export function siteUrl(raw: unknown): string | null {
+	if (typeof raw !== 'string' || raw.length > 500) return null;
+	try {
+		const u = new URL(raw);
+		return u.protocol === 'https:' && u.hostname.includes('.') ? u.href : null;
+	} catch {
+		return null;
+	}
+}
+
 /**
- * The shared sky out of anything at all: `{ stars: [{ slot, ask }] }` as the
- * Worker answers, or the bare list. An `ask` that is not a string (the owner
+ * The shared sky out of anything at all: `{ stars: [{ slot, ask, url? }] }` as
+ * the Worker answers, or the bare list. An `ask` that is not a string (the owner
  * has not approved it) is an empty one: the star is lit, with nothing to read.
+ * A `url` is the site built for that star; anything but an https address is dropped.
  */
 export function parseShared(raw: unknown): Map<SlotId, Claim> {
 	const claims = new Map<SlotId, Claim>();
@@ -94,9 +108,14 @@ export function parseShared(raw: unknown): Map<SlotId, Claim> {
 	if (!Array.isArray(list)) return claims;
 	for (const entry of list) {
 		if (typeof entry !== 'object' || entry === null) continue;
-		const { slot, ask } = entry as { slot?: unknown; ask?: unknown };
+		const { slot, ask, url } = entry as { slot?: unknown; ask?: unknown; url?: unknown };
 		if (!isSlotId(slot) || claims.has(slot)) continue;
-		claims.set(slot, { slot, ask: typeof ask === 'string' ? ask : '' });
+		const site = siteUrl(url);
+		claims.set(slot, {
+			slot,
+			ask: typeof ask === 'string' ? ask : '',
+			...(site ? { url: site } : {}),
+		});
 	}
 	return claims;
 }
@@ -168,7 +187,7 @@ export function reduceShare(state: ClaimsState, incoming: ReadonlyMap<SlotId, Cl
 	const events: ClaimsEvent[] = [];
 	for (const [slot, claim] of incoming) {
 		const held = state.shared.get(slot);
-		if (held && held.ask === claim.ask) continue;
+		if (held && held.ask === claim.ask && held.url === claim.url) continue;
 		shared ??= new Map(state.shared);
 		shared.set(slot, claim);
 		if (!isLit(state, slot)) events.push({ type: 'claimed', slot });

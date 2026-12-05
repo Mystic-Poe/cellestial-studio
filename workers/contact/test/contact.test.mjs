@@ -419,5 +419,83 @@ await t('shared sky: a store that fails never turns a sent message into a failur
 	assert.equal(r.status, 200);
 	assert.deepEqual(await r.json(), { ok: true });
 });
+
+// ── a client's star: lit by the onboarding Worker, in this same store ──
+await t('a client star: its site is listed with it, and only an https address', async () => {
+	const kv = fakeKV();
+	const at = '2026-12-05T00:00:00.000Z';
+	kv.items.set(
+		'star:slot-98',
+		JSON.stringify({
+			ask: 'A bakery site.',
+			at,
+			approved: true,
+			client: 'c1',
+			url: 'https://bakery.example.com/',
+		}),
+	);
+	kv.items.set(
+		'star:slot-65',
+		JSON.stringify({
+			ask: 'Another.',
+			at,
+			approved: true,
+			client: 'c2',
+			url: 'javascript:alert(1)',
+		}),
+	);
+	const env = { ...fullEnv, STARS: kv };
+	const stars = (await list(env)).sort((a, b) => a.slot.localeCompare(b.slot));
+	assert.deepEqual(stars, [
+		{ slot: 'slot-65', ask: 'Another.' },
+		{ slot: 'slot-98', ask: 'A bakery site.', url: 'https://bakery.example.com/' },
+	]);
+});
+await t('a client star: a visitor cannot claim it', async () => {
+	stub();
+	const kv = fakeKV();
+	const rec = JSON.stringify({
+		ask: 'A bakery site.',
+		at: '2026-12-05T00:00:00.000Z',
+		approved: true,
+		client: 'c1',
+	});
+	kv.items.set('star:slot-98', rec);
+	const r = await post(body({ star: 'slot-98', message: 'Mine now.' }), {
+		env: { ...fullEnv, STARS: kv },
+	});
+	assert.equal(r.status, 200, 'the message is still sent');
+	assert.equal(kv.items.get('star:slot-98'), rec);
+});
+await t('a client star: the owner hiding its text keeps its site and whose it is', async () => {
+	stub();
+	const kv = fakeKV();
+	const env = { ...fullEnv, STARS: kv };
+	// A signed owner link, taken from a real claim's email, for a star of the same moment.
+	await post(body({ star: 'slot-98', message: 'x' }), { env });
+	const link = new URL(linkIn(bodies[0].text));
+	const at = link.searchParams.get('at');
+	kv.items.set(
+		'star:slot-98',
+		JSON.stringify({
+			ask: 'A bakery site.',
+			at,
+			approved: true,
+			client: 'c1',
+			url: 'https://bakery.example.com/',
+		}),
+	);
+	const form = new FormData();
+	form.set('do', 'hide');
+	const r = await worker.fetch(new Request(link, { method: 'POST', body: form }), env);
+	assert.equal(r.status, 200);
+	assert.deepEqual(JSON.parse(kv.items.get('star:slot-98')), {
+		ask: 'A bakery site.',
+		at,
+		approved: false,
+		client: 'c1',
+		url: 'https://bakery.example.com/',
+	});
+});
 globalThis.fetch = realFetch;
 console.log(`\n${pass} checks passed`);
