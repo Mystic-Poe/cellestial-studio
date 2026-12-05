@@ -52,6 +52,14 @@
       "bucket_name": "cellestial-onboard-photos"
     }
   ],
+  // The homepage sky's stars: the contact Worker's own namespace (see
+  // workers/contact/wrangler.jsonc). A client's star is written here: star.ts.
+  "kv_namespaces": [
+    {
+      "binding": "STARS",
+      "id": "22b3b2d3a00e4d09a11198a38634b979"
+    }
+  ],
   // Cloudflare Access app "Onboarding dashboard" (guards /dashboard and
   // /api/onboard/admin). Neither value is secret: the team domain is the login
   // page and the AUD is inside every Access token.
