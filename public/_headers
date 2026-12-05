@@ -12,6 +12,15 @@
 #   'unsafe-inline' styles     style="" attributes set by the scenes and scripts
 #   cloudflareinsights.com     Cloudflare Web Analytics, injected at the edge
 #   blob: / data: images       photo previews on /start; small inline images
+#   frame-src https:           a client's star on the homepage sky shows their
+#                              live site, small, in a sandboxed frame (5 Dec
+#                              2026); the address comes only from the onboarding
+#                              dashboard, behind Cloudflare Access. Turnstile's
+#                              own frame is https too. It is on every page and
+#                              not the homepage alone because a rule for "/"
+#                              is applied BEFORE this one, so it cannot detach
+#                              this policy: both were sent, and the browser
+#                              kept the stricter (seen live, 5 Dec).
 #   frame-ancestors 'none'     no site may frame these pages (clickjacking)
 /*
   Strict-Transport-Security: max-age=31536000
@@ -19,14 +28,6 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
-
-# The homepage alone may also frame any https site (5 Dec 2026): a client's
-# star on the sky shows their live site, small, in a sandboxed frame. The
-# address comes only from the onboarding dashboard (behind Cloudflare Access).
-# Its policy is the same line as below with `https:` added to frame-src.
-/
-  ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-src https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # Decap CMS (the editor at /admin) gets its own, narrower policy in place of
