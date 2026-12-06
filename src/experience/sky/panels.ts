@@ -3,9 +3,9 @@
 //   the empty-star panel (B10)   beside an empty star the visitor picked: what
 //                                Cellestial can build, and the way to claim it
 //   the lit-star panel           beside a lit star the camera has flown in on:
-//                                exactly what was asked there and, where the
-//                                site built for it is live, that site: a small
-//                                view of it and the way to it
+//                                exactly what was asked there; or, once the
+//                                site built for it is live, that site in its
+//                                place: a small view of it and the way to it
 //
 // Both are in the markup (Sky.astro), hidden; the offers' words are written
 // there from the locked copy. This file only shows, places and closes them.
@@ -171,8 +171,9 @@ export function createPanels(hooks: SkyHooks, ctx: SceneContext): Panels {
 
 	hooks.on('open-lit', ({ slot, circle }) => {
 		const claim = claims?.all().get(slot);
-		const ask = claim?.ask ?? '';
 		const site = siteEl && frameEl && linkEl ? siteOf(claim?.url) : null;
+		// The words stand until the site is live; from then the site is what the star shows.
+		const ask = site ? '' : (claim?.ask ?? '');
 		if (!askEl || (!ask && !site)) return;
 		// Plain text, exactly as it was asked: never markup.
 		askEl.textContent = ask;

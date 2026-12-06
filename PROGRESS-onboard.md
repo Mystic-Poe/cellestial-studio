@@ -84,6 +84,9 @@ namespace; migration 0006 (`star_slot`, `star_ask`); the contact Worker's
 `stars.json` passes `url` through; the site's CSP allows `frame-src https:`
 on every page (`public/_headers` says why it is not the homepage alone). Tests: star 17, contact +3, claims +2.
 
+Later the same day, on the owner's word: the words show until the site is live;
+from then the panel shows the site only (`panels.ts`; the words stay stored).
+
 Deploy order: migration 0006, onboard Worker, contact Worker, then main.
 Rollback: revert this commit on main and redeploy both Workers; the two new
 columns can stay. Client stars already lit are `star:slot-N` records with a

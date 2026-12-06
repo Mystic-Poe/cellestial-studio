@@ -198,7 +198,7 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 				el(
 					'span',
 					{ class: 'ob-hint' },
-					'Goes on their star on the homepage, for everyone to read. Leave it empty and their own “What you do” answer is used once it’s in.',
+					'Goes on their star on the homepage, for everyone to read, until their site is live. Leave it empty and their own “What you do” answer is used once it’s in.',
 				),
 				el('textarea', { name: 'star_ask', maxlength: '1000', rows: '3' }),
 				el('span', { class: 'ob-field-error', 'aria-live': 'polite' }),
@@ -606,7 +606,7 @@ export function startDashboard(view: HTMLElement, banner: HTMLElement): void {
 					el(
 						'span',
 						{ class: 'ob-hint' },
-						'Everyone can read this on their star. Empty: their own “What you do” answer is used.',
+						'Everyone can read this on their star until their site is live; then the star shows the site instead. Empty: their own “What you do” answer is used.',
 					),
 					words,
 				),
