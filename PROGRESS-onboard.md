@@ -91,3 +91,11 @@ Deploy order: migration 0006, onboard Worker, contact Worker, then main.
 Rollback: revert this commit on main and redeploy both Workers; the two new
 columns can stay. Client stars already lit are `star:slot-N` records with a
 `client` field in STARS.
+
+## Dec 7 — gro's approved list (copy, free month, one-week follow-up) — LIVE
+
+- Site tile: "and your domain, registered and managed for you"; "for our first ten customers". No "cohort" in public pages (Stripe lookup `care_cohort_monthly` and offer id `cohort` kept: internal). SPEC-ADDENDUM updated.
+- Care plans start in a Stripe trial ending one calendar month after go-live (`freeMonthEnd`, billing.ts); card saved >1 month after go-live → charged from today. Card-saved page states the terms.
+- One-week follow-up: migration 0007 (`followup_at`, applied remote), cron `0 16 * * *` on cellestial-onboard (version ae7379da), `followup.ts`. Survey link now; review link joins when `src/review-link.ts` is set (then deploy site + onboard Worker).
+- Not done (owner's call): survey stays at 5 questions. Home "You own it" copy says the domain is the client's "from day one": flagged, not changed.
+- Rollback: revert f8c7468 and 036cb8b on main, `wrangler deploy` the onboard Worker; the column can stay.
