@@ -6,6 +6,8 @@
   "compatibility_flags": ["global_fetch_strictly_public"],
   "observability": { "enabled": true },
   // Trailing * so every sub-path and query string matches.
+  // Daily at 16:00 UTC (9am Mountain): the one-week follow-up emails.
+  "triggers": { "crons": ["0 16 * * *"] },
   "routes": [
     {
       "pattern": "cellestialstudio.com/api/onboard*",

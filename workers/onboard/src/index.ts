@@ -4,10 +4,12 @@
 // /api/onboard/admin/...           Gabriel's dashboard (admin.ts)
 //
 // Records live in D1 (store.ts), photo files in R2 (files.ts).
+// Once a day (cron): the one-week follow-up emails (followup.ts).
 
 import { adminRoute } from './admin.ts';
 import { clientRoute } from './client.ts';
 import type { R2Like } from './files.ts';
+import { sendFollowups } from './followup.ts';
 import type { Ctx, Limiter } from './http.ts';
 import type { StarsKV } from './star.ts';
 import type { D1 } from './store.ts';
@@ -38,5 +40,9 @@ export default {
 			return clientRoute(request, env, ctx, parts[3], parts.slice(4));
 		if (parts[2] === 'admin') return adminRoute(request, env, parts.slice(3));
 		return notFound();
+	},
+
+	async scheduled(_event: unknown, env: Env, ctx: Ctx): Promise<void> {
+		ctx.waitUntil(sendFollowups(env));
 	},
 };
