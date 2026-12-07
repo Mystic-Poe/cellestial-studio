@@ -34,7 +34,7 @@ export interface BillingOffer {
 export const BILLING_OFFERS: readonly BillingOffer[] = [
 	{
 		id: 'cohort',
-		name: 'Founding cohort',
+		name: 'First ten customers',
 		blurb: 'Site built free, care locked for life on basic.',
 		build: 0,
 		buildWas: 990,

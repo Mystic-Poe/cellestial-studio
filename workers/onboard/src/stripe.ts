@@ -120,7 +120,15 @@ export async function savedCard(env: StripeEnv, session: string): Promise<string
 
 export async function startPlan(
 	env: StripeEnv,
-	p: { clientId: string; customer: string; price: string; card: string; offer: string },
+	p: {
+		clientId: string;
+		customer: string;
+		price: string;
+		card: string;
+		offer: string;
+		/** Unix seconds: the free first month ends here and the first charge follows. */
+		trialEnd?: number;
+	},
 ): Promise<string> {
 	const r = await call<{ id: string }>(
 		env,
@@ -130,6 +138,7 @@ export async function startPlan(
 			customer: p.customer,
 			items: [{ price: p.price }],
 			default_payment_method: p.card,
+			trial_end: p.trialEnd,
 			metadata: { client_id: p.clientId, offer: p.offer },
 		},
 		`plan-${p.clientId}`,

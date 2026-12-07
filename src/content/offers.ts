@@ -46,12 +46,16 @@ export const OFFERS: readonly Offer[] = [
 		lines: [
 			[{ text: 'A custom site built for your business.' }],
 			[{ text: 'Fast, beautiful, and made to be found.' }],
-			[{ text: 'Includes: your pages, a working contact form, domain set up in your account.' }],
+			[
+				{
+					text: 'Includes: your pages, a working contact form, and your domain, registered and managed for you.',
+				},
+			],
 			[
 				{ text: '$990', brass: true, strike: true },
 				{ text: ' slashed', brass: true, srOnly: true },
 				{ text: ' → FREE', brass: true },
-				{ text: ' — founding cohort.' },
+				{ text: ' — for our first ten customers.' },
 			],
 			[
 				{ text: 'Plus care: ' },

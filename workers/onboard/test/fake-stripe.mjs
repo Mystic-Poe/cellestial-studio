@@ -70,14 +70,22 @@ export function fakeStripe({ care = 3900 } = {}) {
 			const old = s.subs.find((v) => v.idem === idem);
 			if (old) return out(200, old);
 			const price = s.prices.find((p) => p.id === form.get('items[0][price]'));
+			// A trial (the free first month): nothing due now, the period ends at trial_end.
+			const trialEnd = form.get('trial_end') ? Number(form.get('trial_end')) : null;
+			if (trialEnd !== null && trialEnd <= Date.now() / 1000)
+				return out(400, { error: { message: 'trial_end must be in the future.' } });
+			const due = trialEnd ? 0 : price.unit_amount;
 			const sub = {
 				id: id('sub'),
 				idem,
-				status: 'active',
+				status: trialEnd ? 'trialing' : 'active',
+				trial_end: trialEnd,
 				customer: form.get('customer'),
 				default_payment_method: form.get('default_payment_method'),
 				items: {
-					data: [{ price, current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400 }],
+					data: [
+						{ price, current_period_end: trialEnd ?? Math.floor(Date.now() / 1000) + 30 * 86400 },
+					],
 				},
 			};
 			s.subs.push(sub);
@@ -88,8 +96,8 @@ export function fakeStripe({ care = 3900 } = {}) {
 				status: 'paid',
 				customer: sub.customer,
 				customer_name: cus?.name ?? null,
-				amount_due: price.unit_amount,
-				amount_paid: price.unit_amount,
+				amount_due: due,
+				amount_paid: due,
 				amount_remaining: 0,
 				hosted_invoice_url: 'https://invoice.stripe.com/i/test',
 			});

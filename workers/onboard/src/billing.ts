@@ -7,7 +7,9 @@
 //
 // The flow: Confirm makes the client in Stripe and a link where they save a
 // card (nothing charged). Care starts when their stage reaches Live, or when
-// Gabriel presses Start care. Stripe charges each month from then on.
+// Gabriel presses Start care. The first month of care is free (Dec 7): the
+// plan starts in a Stripe trial that ends one calendar month after go-live,
+// so the first charge lands then, and monthly from there.
 
 import { BILLING_OFFERS } from '../../../src/billing/offers.ts';
 import { json, readJson } from './http.ts';
@@ -63,6 +65,37 @@ const fail = (e: unknown) =>
 
 const offerOf = (id: string) => BILLING_OFFERS.find((o) => o.id === id);
 
+/** The same day one calendar month later (UTC), kept to the month's last day: Jan 31 → Feb 28. */
+export function oneMonthAfter(ms: number): number {
+	const d = new Date(ms);
+	const y = d.getUTCFullYear();
+	const m = d.getUTCMonth() + 1;
+	const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+	return Date.UTC(
+		y,
+		m,
+		Math.min(d.getUTCDate(), last),
+		d.getUTCHours(),
+		d.getUTCMinutes(),
+		d.getUTCSeconds(),
+	);
+}
+
+/**
+ * When the free first month ends, in Unix seconds: one month after the site
+ * went live (or after now, if care is started before Live). Undefined once
+ * that month has already passed, so a late card is charged from today.
+ */
+export function freeMonthEnd(
+	client: { stage: string; stage_at: number } | null,
+	now = Date.now(),
+): number | undefined {
+	const from = client?.stage === 'live' ? client.stage_at : now;
+	const end = oneMonthAfter(from);
+	// Stripe wants the end in the future; an hour's margin keeps a slow call valid.
+	return end > now + 3600_000 ? Math.floor(end / 1000) : undefined;
+}
+
 /** Checks a pending card link; marks the card saved once it is. */
 async function refreshCard(env: StripeEnv, db: D1, row: BillingRow): Promise<BillingRow> {
 	if (row.status !== 'card_pending' || !row.setup_session) return row;
@@ -84,12 +117,17 @@ async function start(
 	const offer = offerOf(r.offer);
 	if (!offer?.lookup) throw new StripeError('This offer has no Stripe price yet.', 409);
 	const price = await priceFor(env, offer.lookup);
+	const client = await db
+		.prepare('SELECT stage, stage_at FROM clients WHERE id = ?')
+		.bind(r.client_id)
+		.first<{ stage: string; stage_at: number }>();
 	const sub = await startPlan(env, {
 		clientId: r.client_id,
 		customer: r.customer,
 		price: price.id,
 		card: r.payment_method,
 		offer: r.offer,
+		trialEnd: freeMonthEnd(client),
 	});
 	await setRow(db, r.client_id, { status: 'started', subscription: sub });
 	return 'started';
@@ -172,7 +210,7 @@ export async function billingOverview(env: StripeEnv, db: D1): Promise<Response>
 			};
 		});
 		const dollars = (cents: number) => Math.round(cents) / 100;
-		const live = subs.filter((s) => s.status === 'active' || s.status === 'past_due');
+		const live = subs.filter((s) => ['active', 'trialing', 'past_due'].includes(s.status));
 		return json(200, {
 			connected: true,
 			mode,

@@ -10,6 +10,7 @@ import { fakeStripe } from './fake-stripe.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const worker = (await import(resolve(here, '../src/index.ts'))).default;
 const { encode } = await import(resolve(here, '../src/stripe.ts'));
+const { oneMonthAfter, freeMonthEnd } = await import(resolve(here, '../src/billing.ts'));
 
 let stripe;
 globalThis.fetch = async (url, init) => {
@@ -148,9 +149,15 @@ await t('moving to Live starts care once the card is saved', async () => {
 	assert.equal(stripe.subs.length, 1);
 	assert.equal(stripe.subs[0].default_payment_method, `pm_${stripe.sessions[0].id}`);
 	assert.equal(stripe.subs[0].items.data[0].price.id, 'price_cohort');
-	assert.equal(o.plans[0].status, 'active');
-	assert.ok(o.plans[0].next > Date.now() / 1000);
-	assert.deepEqual(o.figures, { monthly: 39, owed: 0, paid_this_month: 39 });
+	// The first month is free: a trial to one month after go-live, nothing paid yet.
+	assert.equal(o.plans[0].status, 'trialing');
+	const { stage_at: live } = await db
+		.prepare('SELECT stage_at FROM clients WHERE id = ?')
+		.bind(c.id)
+		.first();
+	assert.equal(stripe.subs[0].trial_end, Math.floor(oneMonthAfter(live) / 1000));
+	assert.equal(o.plans[0].next, stripe.subs[0].trial_end);
+	assert.deepEqual(o.figures, { monthly: 39, owed: 0, paid_this_month: 0 });
 	assert.equal(o.invoices[0].name, 'Test Bakery');
 });
 
@@ -175,7 +182,41 @@ await t('start care now, before Live', async () => {
 	stripe.saveCard(stripe.sessions[0].id);
 	assert.equal((await call(`/clients/${c.id}/billing/start`, { method: 'POST' })).status, 200);
 	assert.equal(stripe.subs.length, 1);
-	assert.equal((await overview()).plans[0].status, 'active');
+	// Free first month from today, since they aren't live yet.
+	const end = stripe.subs[0].trial_end * 1000;
+	assert.ok(Math.abs(end - oneMonthAfter(Date.now())) < 5000);
+	assert.equal((await overview()).plans[0].status, 'trialing');
+});
+
+await t('a card saved more than a month after go-live is charged from today', async () => {
+	const c = await create();
+	await join(c);
+	await call(`/clients/${c.id}`, { method: 'PATCH', json: { stage: 'live' } });
+	// Pretend they went live 40 days ago.
+	await db
+		.prepare('UPDATE clients SET stage_at = ? WHERE id = ?')
+		.bind(Date.now() - 40 * 86400_000, c.id)
+		.run();
+	stripe.saveCard(stripe.sessions[0].id);
+	const o = await overview();
+	assert.equal(stripe.subs.length, 1);
+	assert.equal(stripe.subs[0].trial_end, null);
+	assert.equal(o.plans[0].status, 'active');
+});
+
+await t('one calendar month later, kept to the month end', () => {
+	const at = (s) => new Date(s).getTime();
+	assert.equal(oneMonthAfter(at('2026-12-07T15:30:00Z')), at('2027-01-07T15:30:00Z'));
+	assert.equal(oneMonthAfter(at('2027-01-31T10:00:00Z')), at('2027-02-28T10:00:00Z'));
+	assert.equal(oneMonthAfter(at('2028-01-31T10:00:00Z')), at('2028-02-29T10:00:00Z'));
+	assert.equal(oneMonthAfter(at('2026-12-31T23:00:00Z')), at('2027-01-31T23:00:00Z'));
+	assert.equal(
+		freeMonthEnd(
+			{ stage: 'live', stage_at: at('2026-10-01T00:00:00Z') },
+			at('2026-12-07T00:00:00Z'),
+		),
+		undefined,
+	);
 });
 
 await t('a new card link replaces an expired one; not once a card is saved', async () => {

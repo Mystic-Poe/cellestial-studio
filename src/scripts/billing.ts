@@ -54,7 +54,7 @@ const STATUS: Record<string, [string, 'done' | 'active' | 'none']> = {
 	card_pending: ['Waiting for card', 'none'],
 	card_saved: ['Card saved · starts at Live', 'active'],
 	active: ['Active', 'done'],
-	trialing: ['Active', 'done'],
+	trialing: ['Free first month', 'done'],
 	past_due: ['Past due', 'active'],
 	unpaid: ['Unpaid', 'active'],
 	incomplete: ['Payment failed', 'active'],
@@ -169,7 +169,7 @@ export function startBilling(view: HTMLElement, banner: HTMLElement): void {
 			? 'Stripe isn’t connected yet, so Confirm does nothing.'
 			: !offer.lookup
 				? 'Quoted builds are next: for now, set these up in Stripe by hand.'
-				: 'Confirm makes them in Stripe and gives you a link where they save a card. Nothing is charged until their site goes live.';
+				: 'Confirm makes them in Stripe and gives you a link where they save a card. Nothing is charged until their site goes live, and the first month of care is free.';
 	};
 	for (const input of [pick, offerPick, buildIn, careIn]) input.addEventListener('input', redraw);
 
@@ -347,7 +347,7 @@ export function startBilling(view: HTMLElement, banner: HTMLElement): void {
 						el(
 							'span',
 							{ class: 'ob-meta' },
-							`Founding cohort · $39/mo${next ? ` · next charge ${next}` : ''}`,
+							`First ten customers · $39/mo${next ? ` · next charge ${next}` : ''}`,
 						),
 					),
 				);

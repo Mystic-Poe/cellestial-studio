@@ -9,7 +9,10 @@ assert.ok(cohort && quoted);
 
 test('the founding cohort matches the locked site copy', () => {
 	const site = offerText(OFFERS.find((o) => o.id === 'site') ?? OFFERS[0]);
-	assert.match(site, new RegExp(`\\$${cohort.buildWas} slashed → FREE — founding cohort`));
+	assert.match(
+		site,
+		new RegExp(`\\$${cohort.buildWas} slashed → FREE — for our first ten customers`),
+	);
 	assert.match(
 		site,
 		new RegExp(`\\$${cohort.careWas}/mo slashed → \\$${cohort.care}/mo, locked for life`),
@@ -25,7 +28,7 @@ test('offer ids are unique', () => {
 test('cohort summary: free build, locked care from go-live', () => {
 	assert.deepEqual(planSummary(cohort, 'Test Bakery'), {
 		ok: true,
-		text: 'Test Bakery · Founding cohort · Build: free · Care: $39/mo, locked for life, starting when their site goes live',
+		text: 'Test Bakery · First ten customers · Build: free · Care: $39/mo, locked for life, starting when their site goes live',
 	});
 });
 
